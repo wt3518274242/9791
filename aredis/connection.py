@@ -35,7 +35,7 @@ SYM_EMPTY = b('')
 
 async def exec_with_timeout(coroutine, timeout, *, loop=None):
     try:
-        if LOOP_DEPRECATED:
+        if LOOP_DEPRECATED or sys.version_info >= (3, 10):
             return await asyncio.wait_for(coroutine, timeout)
         else:
             return await asyncio.wait_for(coroutine, timeout, loop=loop)
@@ -593,11 +593,17 @@ class Connection(BaseConnection):
         self.socket_keepalive_options = socket_keepalive_options or {}
 
     async def _connect(self):
+        if LOOP_DEPRECATED or sys.version_info >= (3, 10):
+            open_conn = asyncio.open_connection(host=self.host,
+                                                port=self.port,
+                                                ssl=self.ssl_context)
+        else:
+            open_conn = asyncio.open_connection(host=self.host,
+                                                port=self.port,
+                                                ssl=self.ssl_context,
+                                                loop=self.loop)
         reader, writer = await exec_with_timeout(
-            asyncio.open_connection(host=self.host,
-                                    port=self.port,
-                                    ssl=self.ssl_context,
-                                    loop=self.loop),
+            open_conn,
             self._connect_timeout,
             loop=self.loop
         )
@@ -642,10 +648,15 @@ class UnixDomainSocketConnection(BaseConnection):
         }
 
     async def _connect(self):
+        if LOOP_DEPRECATED or sys.version_info >= (3, 10):
+            open_conn = asyncio.open_unix_connection(path=self.path,
+                                                     ssl=self.ssl_context)
+        else:
+            open_conn = asyncio.open_unix_connection(path=self.path,
+                                                     ssl=self.ssl_context,
+                                                     loop=self.loop)
         reader, writer = await exec_with_timeout(
-            asyncio.open_unix_connection(path=self.path,
-                                         ssl=self.ssl_context,
-                                         loop=self.loop),
+            open_conn,
             self._connect_timeout,
             loop=self.loop
         )

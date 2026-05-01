@@ -300,7 +300,14 @@ class PubSubWorkerThread(threading.Thread):
         # Make sure we have the current thread loop before we
         # fork into the new thread. If not loop has been set on the connection
         # pool use the current default event loop.
-        self.loop = pubsub.connection_pool.loop or asyncio.get_event_loop()
+        if pubsub.connection_pool.loop:
+            self.loop = pubsub.connection_pool.loop
+        else:
+            try:
+                self.loop = asyncio.get_running_loop()
+            except RuntimeError:
+                self.loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(self.loop)
 
     async def _run(self):
         pubsub = self.pubsub
@@ -324,10 +331,9 @@ class PubSubWorkerThread(threading.Thread):
         if self.loop:
             unsubscribed = asyncio.run_coroutine_threadsafe(self.pubsub.unsubscribe(), self.loop)
             punsubscribed = asyncio.run_coroutine_threadsafe(self.pubsub.punsubscribe(), self.loop)
-            asyncio.wait(
-                [unsubscribed, punsubscribed],
-                loop=self.loop
-            )
+            # 不需要等待这些任务完成，只需要触发它们
+            unsubscribed.cancel()
+            punsubscribed.cancel()
 
 
 class ClusterPubSub(PubSub):
