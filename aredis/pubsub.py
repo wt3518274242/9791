@@ -325,8 +325,7 @@ class PubSubWorkerThread(threading.Thread):
             unsubscribed = asyncio.run_coroutine_threadsafe(self.pubsub.unsubscribe(), self.loop)
             punsubscribed = asyncio.run_coroutine_threadsafe(self.pubsub.punsubscribe(), self.loop)
             asyncio.wait(
-                [unsubscribed, punsubscribed],
-                loop=self.loop
+                [unsubscribed, punsubscribed]
             )
 
 
